@@ -1,0 +1,90 @@
+"""
+Работа с матрицами: генерация и нормы. Зенькова. А.Ю.
+"""
+import random
+
+class Matrix:
+    def __init__(self, m, n):
+        self.M = m
+        self.N = n
+        self.data = [0.0 for x in range(m * n)]
+
+    def random_matrix(self, rtype='n'):
+        if rtype == 'n':
+            for j in range(self.N):
+                for i in range(self.M):
+                    self.data[j * self.M + i] = random.randint(0, 9)
+        else:
+            for j in range(self.N):
+                for i in range(self.M):
+                    self.data[j * self.M + i] = random.random()
+
+    def __str__(self):
+        result = ''
+        for i in range(self.M):
+            row = []
+            for j in range(self.N):
+                index = j * self.M + i
+                row.append(f'{self.data[index]:8.3f}')
+            result += ''.join(row) + '\n'
+        return result
+
+    def norm(self, ntype='f'):
+        if ntype == 'f':
+            sum_sqr = 0
+            for i in range(self.M):
+                for j in range(self.N):
+                    val = self._get(i, j)
+                    sum_sqr += val ** 2
+            return sum_sqr ** 0.5
+        elif ntype == '1':
+            # Норма 1 
+            max_sum = 0
+            for j in range(self.N):
+                col_sum = 0
+                for i in range(self.M):
+                    col_sum += abs(self._get(i, j))
+                max_sum = max(max_sum, col_sum)
+            return max_sum
+        elif ntype == 'inf':
+    
+            max_sum = 0
+            for i in range(self.M):
+                row_sum = 0
+                for j in range(self.N):
+                    row_sum += abs(self._get(i, j))
+                max_sum = max(max_sum, row_sum)
+            return max_sum
+        else:
+            raise ValueError("Используйте 'f', '1' или 'inf'")
+
+    def _get(self, i, j):
+        return self.data[j * self.M + i
+    def _set(self, i, j, value):
+        self.data[j * self.M + i] = value
+class SquareMatrix(Matrix):
+    def __init__(self, size):
+        super().__init__(size, size)
+    def eye(self):
+        for i in range(self.M):
+            for j in range(self.M):
+                self._set(i, j, 1.0 if i == j else 0.0)
+        return self
+
+print("Квадратная матрица 3x3 (столбцовое хранение):")
+M = Matrix(3, 3)
+M.random_matrix()
+print(M)
+
+print("Нормы матрицы:")
+print(f"Фробениусова норма: {M.norm('f'):.4f}")
+print(f"Норма 1: {M.norm('1'):.4f}")
+print(f"Норма бесконечности: {M.norm('inf'):.4f}")
+
+print("\nЕдиничная матрица 3x3:")
+S = SquareMatrix(3)
+S.eye()
+print(S)
+print(f"Норма Фробениуса: {S.norm('f'):.4f}")
+print(f"Норма 1: {S.norm('1'):.4f}")
+print(f"Норма бесконечности: {S.norm('inf'):.4f}")
