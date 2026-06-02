@@ -1,0 +1,219 @@
+"""
+Модуль 1.  Генератор паролей с оценкой стойкости Напишите функцию, которая генерирует пароль заданной длины (буквы, цифры, символы). Вторая функция вычисляет энтропию пароля и оценивает его стойкость (слабый/средний/сильный).
+"""
+import random
+import string
+import math
+
+def generate_password(length=12):
+    chars = string.ascii_letters + string.digits + string.punctuation
+    return ''.join(random.choice(chars) for _ in range(length))
+
+def password_strength(password):
+    n = 0
+    if any(c.islower() for c in password): n += 26
+    if any(c.isupper() for c in password): n += 26
+    if any(c.isdigit() for c in password): n += 10
+    if any(c in string.punctuation for c in password): n += 32
+
+    entropy = len(password) * math.log2(n or 1)
+
+    if entropy < 30:
+        strength = "слабый"
+    elif entropy < 50:
+        strength = "средний"
+    else:
+        strength = "сильный"
+
+    return round(entropy, 2), strength
+
+pwd = generate_password(12)
+entropy, strength = password_strength(pwd)
+print(f"Пароль: {pwd}")
+print(f"Энтропия: {entropy} бит")
+print(f"Стойкость: {strength}")
+
+"""
+Модуль 4.  Шифр гаммирования Реализовать шифрование/дешифрование текста методом XOR с ключом (гаммой). Продемонстрировать работу на примере фразы "Прикладная информатика" в UTF-8.
+"""
+
+def xor_crypt(data, key):
+    if isinstance(data, str):
+        data = data.encode('utf-8')
+    key_bytes = key.encode('utf-8')
+    extended_key = (key_bytes * (len(data) // len(key_bytes) + 1))[:len(data)]
+    return bytes(d ^ k for d, k in zip(data, extended_key))
+text = input("Текст: ")
+key = "секрет"
+enc = xor_crypt(text, key)          
+dec = xor_crypt(enc, key).decode('utf-8')  
+print(f"Исходный: {text}")
+print(f"Зашифровано (hex): {enc.hex()}")
+print(f"Расшифровано: {dec}")
+
+"""
+Модуль 6.  Атака перебором на слабый пароль Дана хеш-функция hash = (sum(ord(c) for c in pwd) % 10000). Написать переборщик, восстанавливающий пароль из 4 цифр по его хешу. Оценить сложность.
+"""
+
+def hash_func(pwd):
+    return sum(ord(c) for c in pwd) % 10000
+
+def brute_force(target_hash):
+    return [f"{n:04d}" for n in range(10000) if hash_func(f"{n:04d}") == target_hash]
+
+target = int(input("Введите хеш (число от 0 до 9999): "))
+results = brute_force(target)
+
+print(f"\nПароли с хешем {target}: {results}")
+print(f"Всего найдено: {len(results)}")
+print(f"Пример: {results[0] if results else 'не найдено'}")
+
+"""
+Модуль 17. Стелганорафия в изображении (LSB) Спрятать текстовое сообщение в младшие биты RGB массива (библиотека PIL). Извлечь сообщение. Проверить, что визуально изображение почти не изменилось.
+"""
+
+from PIL import Image
+
+def bin_text(text):
+    return ''.join(format(ord(c), '08b') for c in text) + '1111111111111110'
+
+def text_bin(bits):
+    chars = [chr(int(bits[i:i+8], 2)) for i in range(0, len(bits), 8)]
+    return ''.join(chars).split('\xfe')[0]
+
+def hide(img_in, text, img_out):
+    img = Image.open(img_in)
+    pixels = img.load()
+    bits = bin_text(text)
+    w, h = img.size
+    idx = 0
+    for i in range(w):
+        for j in range(h):
+            r, g, b = pixels[i, j]
+            if idx < len(bits):
+                r = (r & 254) | int(bits[idx]); idx += 1
+            if idx < len(bits):
+                g = (g & 254) | int(bits[idx]); idx += 1
+            if idx < len(bits):
+                b = (b & 254) | int(bits[idx]); idx += 1
+            pixels[i, j] = (r, g, b)
+    img.save(img_out)
+    print(f"Спрятано {len(text)} символов")
+
+def extract(img_in):
+    img = Image.open(img_in)
+    pixels = img.load()
+    bits = ''
+    w, h = img.size
+    for i in range(w):
+        for j in range(h):
+            r, g, b = pixels[i, j]
+            bits += str(r & 1) + str(g & 1) + str(b & 1)
+            if '1111111111111110' in bits:
+                return text_bin(bits[:bits.find('1111111111111110')])
+    return text_bin(bits)
+print("Начинаем расшифровку")
+hide('foto.jpg', 'Прикладная информатика', 'foto_secret.png')
+
+msg = extract('foto_secret.png')
+print(f"Извлечено: {msg}")
+
+import os
+print(f"\nРазмер исходного фото: {os.path.getsize('foto.jpg')} байт")
+print(f"Размер фото с секретом: {os.path.getsize('foto_secret.png')} байт")
+print("\nГотово! Проверьте папку — появился файл foto_secret.png")
+
+"""
+Модуль 18. Анализатор метаданных файлов с  помощью exifread или mutagen извлечь GPS-координаты, дату съёмки, модель устройства из фотографии. Если данные есть — вывести предупреждение о рисках приватности.
+"""
+
+import exifread
+
+def analyze_photo(photo_path):
+    with open(photo_path, 'rb') as f:
+        tags = exifread.process_file(f)
+    print("=" * 50)
+    print(f"Анализ файла: {photo_path}")
+    print("=" * 50)
+    risks = []
+    model = tags.get('Image Model', None)
+    if model:
+        print(f" Модель устройства: {model}")
+        risks.append("модель устройства")
+    else:
+        print(" Модель устройства: не найдена")
+
+    date = tags.get('EXIF DateTimeOriginal', None)
+    if not date:
+        date = tags.get('Image DateTime', None)
+    if date:
+        print(f"Дата съёмки: {date}")
+        risks.append("дата съёмки")
+    else:
+        print(" Дата съёмки: не найдена")
+    gps_lat = tags.get('GPS GPSLatitude', None)
+    gps_lon = tags.get('GPS GPSLongitude', None)
+    if gps_lat and gps_lon:
+        def gps_to_degrees(coord):
+            d = float(coord.values[0].num) / float(coord.values[0].den)
+            m = float(coord.values[1].num) / float(coord.values[1].den)
+            s = float(coord.values[2].num) / float(coord.values[2].den)
+            return d + m / 60 + s / 3600
+        lat = gps_to_degrees(gps_lat)
+        lon = gps_to_degrees(gps_lon)
+        lat_ref = tags.get('GPS GPSLatitudeRef', None)
+        lon_ref = tags.get('GPS GPSLongitudeRef', None)
+        if lat_ref and str(lat_ref).strip() == 'S':
+            lat = -lat
+        if lon_ref and str(lon_ref).strip() == 'W':
+            lon = -lon
+        print(f"GPS координаты: {lat:.6f}, {lon:.6f}")
+        risks.append("GPS-координаты")
+    else:
+        print(" GPS координаты: не найдены")
+    print("\n" + "=" * 50)
+    if risks:
+        print("ПРЕДУПРЕЖДЕНИЕ О РИСКАХ ПРИВАТНОСТИ")
+        print("=" * 50)
+        print(f"Фотография содержит: {', '.join(risks)}")
+        print("\nЭто может раскрыть:")
+        print("- Где и когда сделано фото")
+        print("- Каким устройством")
+        print("\nРекомендация: удалите метаданные перед публикацией")
+    else:
+        print("Конфиденциальные данные не найдены")
+    print("=" * 50)
+photo_file = "cartinka.jpg"
+try:
+    analyze_photo(photo_file)
+except FileNotFoundError:
+    print(f"Ошибка: Файл '{photo_file}' не найден!")
+    print("Проверьте, что файл лежит в той же папке")
+
+"""
+Модуль 20. Гомоморфное шифрование (демо с примитивом) 
+Реализовать простое умножение зашифрованных чисел: шифр = (число * ключ) 
+mod p. Показать, что произведение шифр-текстов = шифру произведения.
+"""
+
+p = int(input("Введите модуль p: "))
+k = int(input("Введите ключ: "))
+
+a = int(input("Число a: "))
+b = int(input("Число b: "))
+
+ea = (a * k) % p
+eb = (b * k) % p
+
+obr_k = pow(k, -1, p)
+da = (ea * obr_k) % p
+db = (eb * obr_k) % p
+
+enc_mul = (ea * eb) % p
+dec_mul = (enc_mul * obr_k) % p
+
+print(f"\n{a} * {b} = {a*b}")
+print(f"Enc({a}) = {ea}, Enc({b}) = {eb}")
+print(f"Enc({a}) * Enc({b}) = {enc_mul}")
+print(f"Dec(Enc({a})*Enc({b})) = {dec_mul}")
+print(f"Совпадает? {dec_mul == a*b}")
